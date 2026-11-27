@@ -18,6 +18,14 @@ export interface AuthResposta {
   usuario: Usuario;
 }
 
+/** Resposta do POST /usuario — avisos de portal/chave não cancelam a criação. */
+export interface AdminCreateUsuarioRes extends Usuario {
+  avaConectado: boolean;
+  avisoAva: string | null;
+  chaveGroqCadastrada: boolean;
+  avisoGroq: string | null;
+}
+
 // ── Persona ───────────────────────────────────────────────────────────────────
 
 export type MbtiTipo =
@@ -124,6 +132,30 @@ export interface GroqKey {
   createdAt: string;
   tokensHoje: number; // tokens gastos hoje (cota diária TPD)
   tpd: number | null; // limite diário do plano; null = GROQ_TPD não configurado no back
+}
+
+// ── AVA da faculdade (Portal JACAD + Brightspace) ─────────────────────────────
+
+export interface AvaSessao {
+  conectado: boolean;
+  conectadoEm: string | null; // última conexão/reconexão bem-sucedida
+}
+
+export interface CapelaCriadaAva {
+  id: string;
+  titulo: string;
+  dataISO: string;
+  indice: number;
+}
+
+export interface SincronizacaoAva {
+  semestreId: string;
+  totalAva: number; // capelas do AVA dentro do semestre
+  foraDoSemestre: number;
+  jaExistiam: number; // já estavam no app — não tocadas
+  criadas: CapelaCriadaAva[];
+  /** Datas no app que o AVA não lista — informativo, nada é apagado. */
+  soNoApp: string[];
 }
 
 // ── Relatório ─────────────────────────────────────────────────────────────────

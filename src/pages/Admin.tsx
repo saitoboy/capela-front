@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, KeyRound, Play, Plus, Users } from 'lucide-react';
+import { ArrowRight, GraduationCap, KeyRound, Play, Plus, Users } from 'lucide-react';
 import { api } from '../api/client';
-import type { Capela, GroqKey, Semestre, Usuario } from '../api/types';
+import type { AvaSessao, Capela, GroqKey, Semestre, Usuario } from '../api/types';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import Input from '../components/Input';
@@ -18,6 +18,7 @@ export default function Admin() {
   const [capelasPorSemestre, setCapelasPorSemestre] = useState<Record<string, Capela[]>>({});
   const [chaves, setChaves] = useState<GroqKey[]>([]);
   const [totalUsuarios, setTotalUsuarios] = useState<number | null>(null);
+  const [ava, setAva] = useState<AvaSessao | null>(null);
   const [backIniciado, setBackIniciado] = useState<string | null>(null);
 
   const [estado, setEstado] = useState<Estado>('carregando');
@@ -38,7 +39,7 @@ export default function Admin() {
     try {
       const lista = await api<Semestre[]>('/semestre');
 
-      const [porSemestre, ks, us] = await Promise.all([
+      const [porSemestre, ks, us, ava] = await Promise.all([
         Promise.all(
           lista.map((s) =>
             api<Capela[]>(`/capela?semestreId=${s.id}`).then(
@@ -50,6 +51,8 @@ export default function Admin() {
         // falhar aqui não derruba a tela.
         api<GroqKey[]>('/groq-key').catch(() => [] as GroqKey[]),
         api<Usuario[]>('/usuario').catch(() => [] as Usuario[]),
+        // O card do AVA mostra "conectado/não conectado"; falhar não derruba a tela.
+        api<AvaSessao>('/ava/conectar').catch(() => null),
         api<{ iniciadoEm?: string }>('/')
           .then((r) => setBackIniciado(r.iniciadoEm ?? null))
           .catch(() => setBackIniciado(null)),
@@ -59,6 +62,7 @@ export default function Admin() {
       setCapelasPorSemestre(Object.fromEntries(porSemestre));
       setChaves(ks);
       setTotalUsuarios(us.length);
+      setAva(ava);
       setEstado('pronto');
     } catch (e) {
       setErro((e as Error).message);
@@ -279,6 +283,21 @@ export default function Admin() {
       <hr className="my-2 border-line" />
 
       {/* ── Atalhos ── */}
+      <Card onClick={() => navigate('/admin/ava')} className="flex flex-col gap-1">
+        <span className="flex items-center gap-2 font-semibold">
+          <GraduationCap size={16} className="text-lime" />
+          AVA da faculdade
+        </span>
+        <span className="flex items-center justify-between text-sm text-muted">
+          {ava === null
+            ? 'Sincronizar capelas com o AVA'
+            : ava.conectado
+              ? 'Portal conectado · sincronizar'
+              : 'Portal desconectado — conectar'}
+          <ArrowRight size={16} />
+        </span>
+      </Card>
+
       <Card onClick={() => navigate('/admin/coletar')} className="flex flex-col gap-1">
         <span className="flex items-center gap-2 font-semibold">
           <Play size={16} className="text-lime" />

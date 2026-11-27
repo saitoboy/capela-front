@@ -2,16 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   ArrowRight,
+  GraduationCap,
   KeyRound,
   Lock,
   Pencil,
   Plus,
   Search,
+  TriangleAlert,
   Trash2,
   UserPlus,
 } from 'lucide-react';
 import { api } from '../api/client';
-import type { Usuario } from '../api/types';
+import type { AdminCreateUsuarioRes, Usuario } from '../api/types';
 import { useAuth } from '../auth/context';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -42,15 +44,21 @@ export default function AdminUsuarios() {
   const [ehAdmin, setEhAdmin] = useState(false);
   const [novaSenha, setNovaSenha] = useState('');
 
-  // Form de novo usuário.
+  // Form de novo usuário. A senha deve ser a do portal do AVA — é ela que
+  // conecta lá de primeira (o login do app loga no portal com a mesma senha).
   const [abrirNovo, setAbrirNovo] = useState(false);
   const [nRa, setNRa] = useState('');
   const [nNome, setNNome] = useState('');
   const [nEmail, setNEmail] = useState('');
   const [nSenha, setNSenha] = useState('');
+  const [nLoginPortal, setNLoginPortal] = useState('');
+  const [nGroqKey, setNGroqKey] = useState('');
   const [nAdmin, setNAdmin] = useState(false);
   const [criando, setCriando] = useState(false);
   const [erroNovo, setErroNovo] = useState('');
+  // O que o backend respondeu sobre portal/chave — fica aberto para o admin
+  // corrigir (senhas divergentes, chave inválida) sem recriar o usuário.
+  const [respostaNova, setRespostaNova] = useState<AdminCreateUsuarioRes | null>(null);
 
   const buscar = useCallback(async () => {
     setEstado('carregando');
@@ -82,6 +90,12 @@ export default function AdminUsuarios() {
     setPainel({ ra: u.ra, modo: 'senha' });
     setErroPainel('');
     setNovaSenha('');
+  }
+
+  function abrirForm() {
+    setRespostaNova(null);
+    setErroNovo('');
+    setAbrirNovo(true);
   }
 
   function fecharPainel() {
@@ -143,7 +157,7 @@ export default function AdminUsuarios() {
     setCriando(true);
     setErroNovo('');
     try {
-      await api<Usuario>('/usuario', {
+      const resposta = await api<AdminCreateUsuarioRes>('/usuario', {
         metodo: 'POST',
         corpo: {
           ra: nRa,
@@ -152,14 +166,22 @@ export default function AdminUsuarios() {
           senha: nSenha,
           curso: 'TEOLOGIA',
           isAdmin: nAdmin,
+          loginPortal: nLoginPortal.trim() || undefined,
+          groqKey: nGroqKey.trim() || undefined,
         },
       });
+
+      // Sempre limpa: o usuário já foi criado — reenviar os mesmos dados daria
+      // 409. Com aviso, o form fica aberto mostrando o que faltou.
       setNRa('');
       setNNome('');
       setNEmail('');
       setNSenha('');
+      setNLoginPortal('');
+      setNGroqKey('');
       setNAdmin(false);
-      setAbrirNovo(false);
+      if (!resposta.avisoAva && !resposta.avisoGroq) setAbrirNovo(false);
+      setRespostaNova(resposta);
       await buscar();
     } catch (e) {
       setErroNovo((e as Error).message);
@@ -234,7 +256,7 @@ export default function AdminUsuarios() {
           icone={UserPlus}
           titulo="Nenhum usuário."
           descricao="Crie o primeiro por aqui."
-          acao={{ label: 'Novo usuário', onClick: () => setAbrirNovo(true) }}
+          acao={{ label: 'Novo usuário', onClick: abrirForm }}
         />
       )}
 
@@ -460,14 +482,55 @@ export default function AdminUsuarios() {
               required
             />
             <Input
-              label="Senha"
+              label="Senha do AVA"
               type="password"
               autoComplete="new-password"
-              placeholder="ao menos 6 caracteres"
+              placeholder="a senha do portal da faculdade"
               value={nSenha}
               onChange={(e) => setNSenha(e.target.value)}
               required
             />
+
+            {/* A conexão ao portal acontece na criação: com o login do portal
+                (CPF) e a senha do AVA, a sessão já nasce conectada. */}
+            <div className="flex flex-col gap-2 rounded-btn border border-line bg-surface px-3 py-3">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <GraduationCap size={15} className="text-lime" />
+                Conexão com o AVA
+              </span>
+              <Input
+                label="Login do portal (opcional)"
+                placeholder="CPF, RA ou e-mail do JACAD — vazio usa o RA do app"
+                value={nLoginPortal}
+                onChange={(e) => setNLoginPortal(e.target.value)}
+              />
+              <p className="text-xs text-muted">
+                A senha informada acima é tentada no portal — se for a senha do
+                AVA, o login já nasce conectado. Falhou? Depois de criar, o
+                contato reconecta em AVA › Portal do aluno.
+              </p>
+            </div>
+
+            {/* A fila de chaves da Groq alimenta a IA do app — cada contato
+                cria a própria em console.groq.com/keys e cola aqui. */}
+            <Input
+              label="Chave da Groq (opcional)"
+              placeholder="gsk_..."
+              value={nGroqKey}
+              onChange={(e) => setNGroqKey(e.target.value)}
+            />
+            <p className="-mt-2 text-xs text-muted">
+              Pedir para o contato criar em{' '}
+              <a
+                href="https://console.groq.com/keys"
+                target="_blank"
+                rel="noreferrer"
+                className="text-lime underline-offset-2 hover:underline"
+              >
+                console.groq.com/keys
+              </a>{' '}
+              e colar aqui — entra direto na fila de chaves.
+            </p>
 
             {/* Curso é fixo — o enum do backend só tem TEOLOGIA. */}
             <div className="flex flex-col gap-1.5">
@@ -490,22 +553,50 @@ export default function AdminUsuarios() {
 
             {erroNovo && <p className="text-sm text-danger">{erroNovo}</p>}
 
+            {/* Resumo do que montou / o que faltou — sem cancelar a criação. */}
+            {respostaNova && (
+              <div className="flex flex-col gap-2 rounded-btn border border-line bg-surface p-3 text-sm">
+                <p>
+                  {respostaNova.nome} criado.
+                </p>
+                <p className={respostaNova.avaConectado ? 'text-lime' : 'text-amber'}>
+                  {respostaNova.avaConectado
+                    ? '● Portal do AVA conectado'
+                    : `⚠ Portal não conectou${respostaNova.avisoAva ? `: ${respostaNova.avisoAva}` : ''}`}
+                </p>
+                <p className={respostaNova.chaveGroqCadastrada ? 'text-lime' : 'text-muted'}>
+                  {respostaNova.chaveGroqCadastrada
+                    ? '● Chave da Groq cadastrada'
+                    : respostaNova.avisoGroq
+                      ? `⚠ Chave não cadastrada: ${respostaNova.avisoGroq}`
+                      : 'Chave da Groq não informada'}
+                </p>
+                {!respostaNova.avaConectado && (
+                  <p className="flex items-start gap-1.5 text-xs text-muted">
+                    <TriangleAlert size={13} className="mt-0.5 shrink-0 text-amber" />
+                    Confira a senha e peça ao contato reconectar em AVA › Portal
+                    do aluno (a senha não fica salva).
+                  </p>
+                )}
+              </div>
+            )}
+
             <Button
               type="submit"
               loading={criando}
               disabled={nSenha.length < 6}
               icone={<ArrowRight size={18} />}
             >
-              Criar usuário
+              {respostaNova ? 'Criar outro usuário' : 'Criar usuário'}
             </Button>
-            <Button variante="ghost" onClick={() => setAbrirNovo(false)}>
-              Cancelar
+            <Button variante="ghost" onClick={() => { setAbrirNovo(false); setRespostaNova(null); }}>
+              Fechar
             </Button>
           </form>
         </Card>
       ) : (
         usuarios.length > 0 && (
-          <Button onClick={() => setAbrirNovo(true)} icone={<ArrowRight size={18} />}>
+          <Button onClick={abrirForm} icone={<ArrowRight size={18} />}>
             <Plus size={18} />
             Novo usuário
           </Button>

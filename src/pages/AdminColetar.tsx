@@ -284,7 +284,8 @@ export default function AdminColetar() {
           <div className="flex gap-2 rounded-btn border border-line p-3">
             <TriangleAlert size={16} className="mt-0.5 shrink-0 text-muted" />
             <p className="text-sm text-muted">
-              Vai usar cerca de 3 chamadas de IA por capela.
+              Vai usar cerca de 3 chamadas de IA por capela e, no fim, conferir o
+              AVA da faculdade (precisa do portal conectado).
               <br />
               Chaves ativas:{' '}
               <span className={chavesAtivas > 0 ? 'text-lime' : 'text-amber'}>

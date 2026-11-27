@@ -13,6 +13,7 @@ import PersonaTeste from './pages/PersonaTeste';
 import PersonaEscolher from './pages/PersonaEscolher';
 import Relatorios from './pages/Relatorios';
 import Admin from './pages/Admin';
+import AdminAva from './pages/AdminAva';
 import AdminColetar from './pages/AdminColetar';
 import AdminCapela from './pages/AdminCapela';
 import AdminChaves from './pages/AdminChaves';
@@ -48,6 +49,7 @@ export default function App() {
           <Route element={<ProtectedRoute admin />}>
             <Route element={<FlowShell />}>
               <Route path="/admin" element={<Admin />} />
+              <Route path="/admin/ava" element={<AdminAva />} />
               <Route path="/admin/coletar" element={<AdminColetar />} />
               <Route path="/admin/capelas/:id" element={<AdminCapela />} />
               <Route path="/admin/chaves" element={<AdminChaves />} />
