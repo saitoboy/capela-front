@@ -204,7 +204,10 @@ export default function AdminAva() {
             {erroConexao && <p className="text-sm text-danger">{erroConexao}</p>}
 
             <div className="flex gap-2">
+              {/* type="submit": o default do Button é "button" — sem isto o
+                  Enter/clique não envia o form e o "Conectar" fica morto. */}
               <Button
+                type="submit"
                 className="px-5 py-2 text-sm"
                 loading={conectando}
                 disabled={!cSenha}
